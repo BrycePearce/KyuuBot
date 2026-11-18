@@ -1,14 +1,5 @@
-import {
-  addMilliseconds,
-  addMonths,
-  addYears,
-  formatDistanceToNow,
-  formatDuration,
-  intervalToDuration,
-  isValid,
-} from 'date-fns';
+import { formatDistanceToNow, formatDuration, intervalToDuration } from 'date-fns';
 import { AttachmentBuilder, Message } from 'discord.js';
-import parseDuration from 'parse-duration';
 import { client } from '../..';
 import {
   addReminder,
@@ -20,6 +11,9 @@ import {
   stopReminderLoop,
 } from '../../database/api/reminderApi';
 import { Command } from '../../types/Command';
+import { findOrCreateUser } from '../../database/api/userApi';
+import { parseReminder, ParsedReminder, ReminderInputError } from './parser';
+import { resolveReminderTimezone } from './timezone';
 
 async function processDueReminders() {
   const dueReminders = await claimDueReminders();
@@ -58,7 +52,7 @@ const command: Command = {
   invocations: ['reminder', 'reminders', 'remindme', 'remind'],
   args: true,
   enabled: true,
-  usage: '[invocation]',
+  usage: '[invocation] <duration or date> <message> | list',
 
   async onload() {
     if (this.enabled) {
@@ -77,85 +71,21 @@ const command: Command = {
   },
 };
 
-function computeRemindAt(durationInput: string): Date | null {
-  const CALENDAR_UNIT_REGEX = /(\d+)\s*(y|mo|w|d|h|m|s)/gi;
-  const now = new Date();
-  let cursor = new Date(now);
-  let remainderMs = 0;
-
-  let matched = false;
-  let remaining = durationInput;
-
-  for (const match of durationInput.matchAll(CALENDAR_UNIT_REGEX)) {
-    matched = true;
-    const [, rawNum, unitRaw] = match;
-    const num = parseInt(rawNum, 10);
-    const unit = unitRaw.toLowerCase();
-
-    switch (unit) {
-      case 'y':
-        cursor = addYears(cursor, num);
-        break;
-      case 'mo':
-        cursor = addMonths(cursor, num);
-        break;
-      case 'w':
-        cursor = addMilliseconds(cursor, num * 7 * 24 * 60 * 60 * 1000);
-        break;
-      case 'd':
-        cursor = addMilliseconds(cursor, num * 24 * 60 * 60 * 1000);
-        break;
-      case 'h':
-        cursor = addMilliseconds(cursor, num * 60 * 60 * 1000);
-        break;
-      case 'm':
-        cursor = addMilliseconds(cursor, num * 60 * 1000);
-        break;
-      case 's':
-        cursor = addMilliseconds(cursor, num * 1000);
-        break;
-    }
-
-    remaining = remaining.replace(match[0], '');
-  }
-
-  if (matched) {
-    const leftover = remaining.trim();
-    if (leftover) {
-      const extraMs = parseDuration(leftover);
-      if (extraMs === null) return null;
-      remainderMs = extraMs;
-    }
-
-    return addMilliseconds(cursor, remainderMs);
-  }
-
-  const fallbackMs = parseDuration(durationInput);
-  if (fallbackMs === null) return null;
-  return addMilliseconds(now, fallbackMs);
-}
-
 export async function createReminder(message: Message, args: string[]) {
   const channel = message.channel;
   if (!channel.isSendable()) return;
 
-  const durationInput = args.shift()?.trim() ?? '';
-  const reminderText = args.join(' ').trim();
-
-  if (!durationInput || !reminderText) {
-    await channel.send('**Invalid usage.** *Example:* `.reminder 1h30m Take out the trash`');
-    return;
-  }
-
   const now = new Date();
-  const remindAt = computeRemindAt(durationInput);
-
-  if (!remindAt || !isValid(remindAt) || remindAt.getTime() <= now.getTime()) {
-    await channel.send(
-      '**Invalid duration.** Make sure it’s in the future and formatted like `1y6mo`, `2d4h`, or `90m`.'
-    );
+  const user = await findOrCreateUser(message.author.id);
+  let parsed: ParsedReminder;
+  try {
+    parsed = parseReminder(args.join(' '), now, resolveReminderTimezone(user.latlng));
+  } catch (error) {
+    if (!(error instanceof ReminderInputError)) throw error;
+    await channel.send(`**Invalid reminder.** ${error.message}`);
     return;
   }
+  const { remindAt, message: reminderText } = parsed;
 
   const reminder = await addReminder(message.author.id, {
     message: reminderText,
@@ -163,6 +93,13 @@ export async function createReminder(message: Message, args: string[]) {
     channelId: channel.id,
     attachments: message.attachments.map((a) => a.url),
   });
+
+  if (parsed.kind === 'calendar') {
+    await channel.send(
+      `${message.author} I'll remind you <t:${Math.floor(remindAt.getTime() / 1000)}:f>: ${reminderText}`
+    );
+    return;
+  }
 
   const duration = intervalToDuration({
     start: now,
