@@ -1,5 +1,7 @@
 import {
   ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   ComponentType,
   DiscordjsErrorCodes,
@@ -36,15 +38,18 @@ function picker(id: string, options: { label: string; value: string; description
     .setCustomId(id)
     .setOptions(options)
     .setMaxValues(multiple ? options.length : 1);
-  return [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)];
+  const cancel = new ButtonBuilder().setCustomId(`${id}-cancel`).setLabel('Cancel').setStyle(ButtonStyle.Secondary);
+  return [
+    new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
+    new ActionRowBuilder<ButtonBuilder>().addComponents(cancel),
+  ];
 }
 
 async function selection(prompt: Message, id: string, author: string) {
-  const interaction = await prompt.awaitMessageComponent({
-    componentType: ComponentType.StringSelect,
+  const interaction = await prompt.awaitMessageComponent<ComponentType.Button | ComponentType.StringSelect>({
     time: 120000,
     filter: async (click) => {
-      if (click.customId !== id) return false;
+      if (click.customId !== (click.isButton() ? `${id}-cancel` : id)) return false;
       if (click.user.id === author) return true;
       await click
         .reply({
@@ -55,7 +60,11 @@ async function selection(prompt: Message, id: string, author: string) {
       return false;
     },
   });
-  await interaction.deferUpdate();
+  if (interaction.isButton()) {
+    await interaction.update({ content: 'Request cancelled.', components: [] });
+    return null;
+  }
+  await interaction.update({ components: [] });
   return interaction.values;
 }
 
@@ -103,8 +112,9 @@ const command: Command = {
         ),
       });
       const choose = (id: string) => selection(prompt, id, message.author.id);
-      const [index] = await choose('title');
-      const title = titles[Number(index)];
+      const selectedTitle = await choose('title');
+      if (!selectedTitle) return;
+      const title = titles[Number(selectedTitle[0])];
       link = `[View in Seerr](${api.link(title)})`;
       const finish = (text: string) =>
         prompt.edit({ content: `${text} · ${link}`, components: [], allowedMentions: noMentions });
@@ -139,8 +149,9 @@ const command: Command = {
               }))
             ),
           });
-          const [range] = await choose('range');
-          choices = ranges[Number(range)];
+          const selectedRange = await choose('range');
+          if (!selectedRange) return;
+          choices = ranges[Number(selectedRange[0])];
         }
         await prompt.edit({
           content: `Which seasons of ${title.label} would you like to request?`,
@@ -151,7 +162,9 @@ const command: Command = {
             true
           ),
         });
-        seasons = (await choose('seasons')).map(Number);
+        const selectedSeasons = await choose('seasons');
+        if (!selectedSeasons) return;
+        seasons = selectedSeasons.map(Number);
         operation = 'refresh season availability';
         const current = await api.details(title);
         const remaining = requestableSeasons(current);

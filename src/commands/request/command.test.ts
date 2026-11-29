@@ -9,6 +9,7 @@ import {
   DiscordjsErrorCodes,
   Message,
   ActionRowBuilder,
+  ButtonBuilder,
   StringSelectMenuBuilder,
   type MessageCreateOptions,
 } from 'discord.js';
@@ -52,9 +53,9 @@ test('the Seerr client authenticates, searches and posts the selected media ID a
 
 interface PickerMessage {
   content: string;
-  components: ActionRowBuilder<StringSelectMenuBuilder>[];
+  components: [ActionRowBuilder<StringSelectMenuBuilder>, ActionRowBuilder<ButtonBuilder>] | [];
 }
-function scenario(t: TestContext, mediaType: 'movie' | 'tv', details = {}, picks: string[][] = [['0']]) {
+function scenario(t: TestContext, mediaType: 'movie' | 'tv', details = {}, picks: (string[] | 'cancel')[] = [['0']]) {
   for (const [key, value] of Object.entries({
     SEERR_API_KEY: 'test',
     notificationServerId: 'test-server',
@@ -77,14 +78,23 @@ function scenario(t: TestContext, mediaType: 'movie' | 'tv', details = {}, picks
       edits.push(options);
     },
     awaitMessageComponent: async ({ filter }) => {
-      const menu = edits[edits.length - 1].components[0].components[0].toJSON();
-      const click = { customId: menu.custom_id, user: { id: 'someone else' }, reply: async () => {} };
-      assert.equal(await filter(click), false);
-      assert.equal(await filter({ ...click, user: { id: 'owner' } }), true);
+      const [menuRow, buttonRow] = edits[edits.length - 1].components;
+      const menu = menuRow.components[0].toJSON();
+      const button = buttonRow.components[0].data;
       const values = picks.shift();
       if (!values) throw Object.assign(new Error(), { code: DiscordjsErrorCodes.InteractionCollectorError });
-      for (const value of values) assert.ok(menu.options.some((option) => option.value === value));
-      return { values, deferUpdate: async () => {} };
+      const cancel = values === 'cancel';
+      assert.ok('custom_id' in button && button.label === 'Cancel');
+      const click = {
+        customId: cancel ? button.custom_id : menu.custom_id,
+        isButton: () => cancel,
+        user: { id: 'someone else' },
+        reply: async () => {},
+      };
+      assert.equal(await filter(click), false);
+      assert.equal(await filter({ ...click, user: { id: 'owner' } }), true);
+      if (!cancel) for (const value of values) assert.ok(menu.options.some((option) => option.value === value));
+      return { ...click, values, update: prompt.edit };
     },
   };
   const send = t.mock.fn(async (_options: MessageCreateOptions) => {});
@@ -189,3 +199,14 @@ test('an expired menu closes without submitting', async (t) => {
   assert.match(s.edits[s.edits.length - 1].content, /expired/);
   assert.deepEqual(s.edits[s.edits.length - 1].components, []);
 });
+
+for (const [stage, previous] of Object.entries({ title: [], range: [['0']], seasons: [['0'], ['1']] })) {
+  test(`cancelling the ${stage} picker ends the request without submitting or announcing`, async (t) => {
+    const seasons = Array.from({ length: 30 }, (_, seasonNumber) => ({ seasonNumber }));
+    const s = scenario(t, 'tv', { seasons }, [...previous, 'cancel']);
+    await s.run();
+    assert.deepEqual(s.edits[s.edits.length - 1], { content: 'Request cancelled.', components: [] });
+    assert.equal(s.submit.mock.callCount(), 0);
+    assert.equal(s.send.mock.callCount(), 0);
+  });
+}
