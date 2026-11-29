@@ -32,7 +32,7 @@ async function init() {
   await client.login(process.env.token);
 }
 
-client.on('ready', () => {
+client.on('clientReady', () => {
   console.log('😺 Kyuubot is ready! 😺');
 });
 

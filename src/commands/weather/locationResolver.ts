@@ -58,5 +58,5 @@ const saveUserLocation = async (user: User, userId: string, username: string, lo
   }
   user.latlng = location.latlng;
   user.address = location.address;
-  await em.persistAndFlush(user);
+  await em.persist(user).flush();
 };

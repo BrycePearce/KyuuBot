@@ -9,7 +9,7 @@ export const findOrCreateUser = async (userId: string) => {
   if (!user) {
     user = new User();
     user.id = userId;
-    await em.persistAndFlush(user);
+    await em.persist(user).flush();
   }
 
   return user;

@@ -107,7 +107,7 @@ export async function addReminder(
     reminder.attachments = data.attachments;
   }
 
-  await em.persistAndFlush(reminder);
+  await em.persist(reminder).flush();
   return reminder;
 }
 

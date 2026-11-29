@@ -1,4 +1,5 @@
-import { MikroORM } from '@mikro-orm/core';
+import { MikroORM } from '@mikro-orm/sqlite';
+import config from './mikro-orm.config';
 import { Reminder, TriviaStats, User } from './entities';
 
 let bound = false;
@@ -23,10 +24,10 @@ export default async function BindDatabase() {
 
   try {
     console.log('Binding Database');
-    DI.orm = await MikroORM.init(); // CLI config will be used automatically
+    DI.orm = await MikroORM.init(config);
 
     console.log('Running Migrations');
-    await DI.orm.getMigrator().up();
+    await DI.orm.migrator.up();
   } catch (error) {
     bound = false;
     throw error;

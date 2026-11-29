@@ -1,4 +1,6 @@
-import { SqlHighlighter } from '@mikro-orm/sql-highlighter';
+import 'reflect-metadata';
+import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
+import { Migrator } from '@mikro-orm/migrations';
 import { defineConfig } from '@mikro-orm/sqlite';
 import path from 'path';
 import { BaseEntity } from './entities/BaseEntity';
@@ -7,10 +9,10 @@ import { TriviaStats } from './entities/TriviaStats';
 import { User } from './entities/User';
 
 export default defineConfig({
-  type: 'sqlite',
   dbName: './config/kyuu.db',
   entities: [TriviaStats, User, Reminder, BaseEntity],
-  highlighter: new SqlHighlighter(),
+  metadataProvider: ReflectMetadataProvider,
+  extensions: [Migrator],
   debug: false,
   migrations: {
     path: path.join(process.cwd(), 'src/database/migrations'),

@@ -6,7 +6,7 @@ import { Images } from 'openai/resources/images';
 test('image generation uses reply text and optional instructions', async (t) => {
   const originalKey = process.env.gptImageGen;
   process.env.gptImageGen = 'test-key';
-  const { default: command } = await import('./command');
+  const { default: command } = require('./command') as typeof import('./command');
   if (originalKey === undefined) delete process.env.gptImageGen;
   else process.env.gptImageGen = originalKey;
 

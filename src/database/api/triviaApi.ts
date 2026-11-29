@@ -11,10 +11,10 @@ export async function addPoints(guildId: string, authorId: string, pointsEarned:
     userTriviaPoints.guildId = guildId;
     userTriviaPoints.user = user;
     userTriviaPoints.points = pointsEarned;
-    await em.persistAndFlush(userTriviaPoints);
+    await em.persist(userTriviaPoints).flush();
   } else {
     trivia.points += pointsEarned;
-    await em.persistAndFlush(trivia);
+    await em.persist(trivia).flush();
   }
 }
 
@@ -35,11 +35,11 @@ export async function setPoints(guildId: string, userId: string, points: number)
     newStats.user = user;
     newStats.points = points;
 
-    await em.persistAndFlush(newStats);
+    await em.persist(newStats).flush();
   } else {
     trivia.points = points;
 
-    await em.persistAndFlush(trivia);
+    await em.persist(trivia).flush();
   }
 }
 

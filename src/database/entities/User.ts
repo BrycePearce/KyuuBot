@@ -1,4 +1,5 @@
-import { Cascade, Collection, Entity, OneToMany, PrimaryKey, Property } from '@mikro-orm/core';
+import { Cascade, Collection } from '@mikro-orm/core';
+import { Entity, OneToMany, PrimaryKey, Property } from '@mikro-orm/decorators/legacy';
 import { BaseEntity, Reminder } from './index';
 
 @Entity()

@@ -82,6 +82,10 @@ const PITCHES: ComicPitchSet = {
 };
 
 const PLAN: ComicPlan = {
+  comicTarget: 'The box resolves the chore Garfield is avoiding.',
+  panelTwoGoal: 'Garfield waits for someone else to move the box.',
+  turnCausality: 'While he waits, the box walks away on its own.',
+  payoffLogic: 'The chore is done, so Garfield takes credit.',
   sourceAnchor: 'A mysterious cardboard box',
   premise: 'Garfield refuses responsibility until the box solves its own problem.',
   characterMotivation: 'Garfield wants the box gone without standing up.',
@@ -262,20 +266,36 @@ test('rare variants have dominant visual requirements and an accompanying result
   }
 });
 
+const sourceBrief = {
+  literalFacts: ['A haunted printer'],
+  centralHook: 'The printer acts on its own.',
+  mustPreserve: ['The printer'],
+  semanticRoles: ['The printer is haunted.'],
+  scopeBoundaries: [],
+  unknowns: ['Who haunts the printer?'],
+  prohibitedMisreadings: [],
+};
+
 test('prompts enforce source fidelity, named characters, novelty, and readable three-panel text', () => {
   const theme = getComicTheme('classic');
   const direction = getComicDirection('misunderstanding');
   const staging = getComicStaging('prop-domino');
   const systemPrompt = buildConceptSystemPrompt(theme, direction, staging);
-  const userPrompt = buildConceptUserPrompt({ text: 'a haunted printer', hasImage: false });
+  const userPrompt = buildConceptUserPrompt({ text: 'a haunted printer', hasImage: false, sourceBrief });
   const editorPrompt = buildEditorSystemPrompt(theme);
   const editorUserPrompt = buildEditorUserPrompt({
+    sourceBrief,
     text: 'a haunted printer',
     hasImage: false,
     pitches: PITCHES,
   });
   const scriptPrompt = buildScriptSystemPrompt(theme);
-  const scriptUserPrompt = buildScriptUserPrompt({ text: 'a haunted printer', hasImage: false, plan: PLAN });
+  const scriptUserPrompt = buildScriptUserPrompt({
+    text: 'a haunted printer',
+    hasImage: false,
+    plan: PLAN,
+    sourceBrief,
+  });
   const imagePrompt = buildImagePrompt(SCRIPT, theme, PLAN);
 
   assert.match(systemPrompt, /comic subject/i);
@@ -354,6 +374,7 @@ test('reference-image prompt requires identifiable source details', () => {
   assert.match(prompt, /three genuinely different sequential panels/i);
 
   const conceptPrompt = buildConceptUserPrompt({
+    sourceBrief,
     text: undefined,
     hasImage: true,
   });
