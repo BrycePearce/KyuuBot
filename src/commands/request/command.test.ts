@@ -126,7 +126,7 @@ test('selecting a movie submits it and replaces the picker with a link', async (
     s.submit.mock.calls.map((c) => c.arguments),
     [[s.title, undefined]]
   );
-  assert.match(s.edits[s.edits.length - 1].content, /Requested Test.*View in Seerr/);
+  assert.match(s.edits[s.edits.length - 1].content, /<@owner> requested Test.*View in Seerr/);
   assert.equal(s.send.mock.callCount(), 1);
   const [notice] = s.send.mock.calls[0].arguments;
   assert.match(notice.content, /<@owner> requested Test \(2026\)/);
@@ -160,7 +160,7 @@ test('an announcement failure preserves the confirmed request', async (t) => {
   });
   await s.run();
   assert.equal(s.submit.mock.callCount(), 1);
-  assert.match(s.edits[s.edits.length - 1].content, /Requested Test.*could not post the update/);
+  assert.match(s.edits[s.edits.length - 1].content, /<@owner> requested Test.*could not post the update/);
 });
 
 test('requests still succeed when announcements are disabled', async (t) => {
@@ -170,7 +170,7 @@ test('requests still succeed when announcements are disabled', async (t) => {
   await s.run();
   assert.equal(s.submit.mock.callCount(), 1);
   assert.equal(s.send.mock.callCount(), 0);
-  assert.match(s.edits[s.edits.length - 1].content, /^Requested Test \(2026\)\. · /);
+  assert.match(s.edits[s.edits.length - 1].content, /^<@owner> requested Test \(2026\)\. · /);
 });
 
 test('season choices exclude specials, available seasons and active standard requests', () => {

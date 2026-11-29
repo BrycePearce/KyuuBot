@@ -14,7 +14,7 @@ import { existingStatus, requestableSeasons, seerrClient } from './seerr';
 
 const noMentions = { parse: [], repliedUser: false };
 
-async function announceRequest(message: Message, requested: string, link: string) {
+async function announceRequest(message: Message, confirmation: string, link: string) {
   const { notificationServerId, notificationChannelName } = process.env;
   if (!notificationServerId && !notificationChannelName) return;
   if (!notificationServerId || !notificationChannelName) throw new Error('Incomplete notification channel settings');
@@ -28,7 +28,7 @@ async function announceRequest(message: Message, requested: string, link: string
   const channel = matches.first();
   if (matches.size !== 1 || !channel?.isSendable()) throw new Error('Could not identify the notification channel');
   await channel.send({
-    content: `<@${message.author.id}> requested ${requested}. · ${link}`,
+    content: `${confirmation} · ${link}`,
     allowedMentions: noMentions,
   });
 }
@@ -180,9 +180,9 @@ const command: Command = {
       operation = 'submit request';
       await api.submit(title, seasons);
       const requested = title.label + (seasons ? ` (seasons ${seasons.join(', ')})` : '');
-      let confirmation = `Requested ${requested}.`;
+      let confirmation = `<@${message.author.id}> requested ${requested}.`;
       try {
-        await announceRequest(message, requested, link);
+        await announceRequest(message, confirmation, link);
       } catch (error) {
         console.warn('Could not announce a confirmed media request.', error instanceof Error ? error.message : '');
         confirmation += ' KyuuBot could not post the update in the notification channel.';
