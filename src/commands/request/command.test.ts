@@ -8,6 +8,7 @@ import {
   Collection,
   DiscordjsErrorCodes,
   Message,
+  MessageFlags,
   ActionRowBuilder,
   ButtonBuilder,
   StringSelectMenuBuilder,
@@ -52,6 +53,7 @@ test('the Seerr client authenticates, searches and posts the selected media ID a
 });
 
 interface PickerMessage {
+  flags?: MessageFlags;
   content: string;
   components: [ActionRowBuilder<StringSelectMenuBuilder>, ActionRowBuilder<ButtonBuilder>] | [];
 }
@@ -127,10 +129,12 @@ test('selecting a movie submits it and replaces the picker with a link', async (
     [[s.title, undefined]]
   );
   assert.match(s.edits[s.edits.length - 1].content, /<@owner> requested Test.*View in Seerr/);
+  assert.equal(s.edits[s.edits.length - 1].flags, MessageFlags.SuppressEmbeds);
   assert.equal(s.send.mock.callCount(), 1);
   const [notice] = s.send.mock.calls[0].arguments;
   assert.match(notice.content, /<@owner> requested Test \(2026\)/);
   assert.deepEqual(notice.allowedMentions.parse, []);
+  assert.equal(notice.flags, MessageFlags.SuppressEmbeds);
   assert.deepEqual(s.edits[s.edits.length - 1].components, []);
 });
 

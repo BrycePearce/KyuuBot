@@ -29,6 +29,7 @@ async function announceRequest(message: Message, confirmation: string, link: str
   if (matches.size !== 1 || !channel?.isSendable()) throw new Error('Could not identify the notification channel');
   await channel.send({
     content: `${confirmation} · ${link}`,
+    flags: MessageFlags.SuppressEmbeds,
     allowedMentions: noMentions,
   });
 }
@@ -117,7 +118,12 @@ const command: Command = {
       const title = titles[Number(selectedTitle[0])];
       link = `[View in Seerr](${api.link(title)})`;
       const finish = (text: string) =>
-        prompt.edit({ content: `${text} · ${link}`, components: [], allowedMentions: noMentions });
+        prompt.edit({
+          content: `${text} · ${link}`,
+          components: [],
+          allowedMentions: noMentions,
+          flags: MessageFlags.SuppressEmbeds,
+        });
       operation = 'load title details';
       const details = await api.details(title);
       const status = existingStatus(details.mediaInfo?.status);
@@ -204,7 +210,10 @@ const command: Command = {
         : submitting
           ? `Couldn’t confirm the request. Check its status before trying again. ${link}`
           : 'Couldn’t load those media choices. Please try again later.';
-      if (prompt) await prompt.edit({ content: text, components: [], allowedMentions: noMentions }).catch(() => {});
+      if (prompt)
+        await prompt
+          .edit({ content: text, components: [], allowedMentions: noMentions, flags: MessageFlags.SuppressEmbeds })
+          .catch(() => {});
       else await message.reply(text).catch(() => {});
     }
   },
