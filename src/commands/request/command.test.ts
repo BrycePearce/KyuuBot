@@ -41,10 +41,10 @@ test('the Seerr client authenticates, searches and posts the selected media ID a
   const { port } = server.address() as AddressInfo;
   t.mock.method(got, 'extend', (options) => extend({ ...options, prefixUrl: `http://127.0.0.1:${port}/api/v1/` }));
   const api = seerr.seerrClient('test-key');
-  const titles = await api.search('A & B');
+  const titles = await api.search("A & B's (100%+!)");
   assert.deepEqual(titles, [{ id: 42, mediaType: 'tv', label: 'A & B (2026)' }]);
   await api.submit(titles[0], [2, 3]);
-  assert.equal(new URL(calls[0].url, 'http://localhost').searchParams.get('query'), 'A & B');
+  assert.equal(calls[0].url, '/api/v1/search?query=A%20%26%20B%27s%20%28100%25%2B%21%29');
   assert.equal(calls[1].url, '/api/v1/request');
   assert.equal(calls[1].key, 'test-key');
   assert.deepEqual(JSON.parse(calls[1].body), { mediaType: 'tv', mediaId: 42, seasons: [2, 3] });

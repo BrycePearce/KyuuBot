@@ -67,6 +67,7 @@ const command: Command = {
   async execute(message, args) {
     let prompt: Message;
     let submitting = false;
+    let operation = 'start';
     let link = '';
     try {
       const { SEERR_API_KEY } = process.env;
@@ -82,7 +83,9 @@ const command: Command = {
         return;
       }
       const api = seerrClient(SEERR_API_KEY);
+      operation = 'search Seerr';
       const titles = await api.search(query);
+      operation = 'show title picker';
       if (!titles.length) {
         await message.reply('No matching movies or shows found. Try another title.');
         return;
@@ -105,6 +108,7 @@ const command: Command = {
       link = `[View in Seerr](${api.link(title)})`;
       const finish = (text: string) =>
         prompt.edit({ content: `${text} · ${link}`, components: [], allowedMentions: noMentions });
+      operation = 'load title details';
       const details = await api.details(title);
       const status = existingStatus(details.mediaInfo?.status);
       if (status && !(title.mediaType === 'tv' && status === 'already requested')) {
@@ -113,6 +117,7 @@ const command: Command = {
       }
       let seasons: number[] | undefined;
       if (title.mediaType === 'tv') {
+        operation = 'select seasons';
         let choices = requestableSeasons(details);
         if (!choices.length) {
           await finish(`No seasons of ${title.label} are available to request.`);
@@ -147,6 +152,7 @@ const command: Command = {
           ),
         });
         seasons = (await choose('seasons')).map(Number);
+        operation = 'refresh season availability';
         const current = await api.details(title);
         const remaining = requestableSeasons(current);
         if (
@@ -158,6 +164,7 @@ const command: Command = {
         }
       }
       submitting = true;
+      operation = 'submit request';
       await api.submit(title, seasons);
       const requested = title.label + (seasons ? ` (seasons ${seasons.join(', ')})` : '');
       let confirmation = `Requested ${requested}.`;
@@ -169,12 +176,21 @@ const command: Command = {
       }
       await finish(confirmation).catch(() => console.warn('Could not update the confirmed media request picker.'));
     } catch (error) {
-      const text =
-        error instanceof Error && 'code' in error && error.code === DiscordjsErrorCodes.InteractionCollectorError
-          ? 'This menu expired. Run the request command again to start over.'
-          : submitting
-            ? `Couldn’t confirm the request. Check its status before trying again. ${link}`
-            : 'Couldn’t load those media choices. Please try again later.';
+      const expired =
+        error instanceof Error && 'code' in error && error.code === DiscordjsErrorCodes.InteractionCollectorError;
+      if (!expired) {
+        const failure = error as { name?: string; code?: string | number; response?: { statusCode?: number } };
+        console.warn('[.request] Failed to ' + operation, {
+          name: failure?.name,
+          code: failure?.code,
+          httpStatus: failure?.response?.statusCode,
+        });
+      }
+      const text = expired
+        ? 'This menu expired. Run the request command again to start over.'
+        : submitting
+          ? `Couldn’t confirm the request. Check its status before trying again. ${link}`
+          : 'Couldn’t load those media choices. Please try again later.';
       if (prompt) await prompt.edit({ content: text, components: [], allowedMentions: noMentions }).catch(() => {});
       else await message.reply(text).catch(() => {});
     }

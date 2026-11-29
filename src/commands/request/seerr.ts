@@ -74,7 +74,12 @@ export function seerrClient(key: string) {
   });
   return {
     async search(query: string): Promise<Title[]> {
-      const { results } = await api.get('search', { searchParams: { query } }).json<{ results: SearchResult[] }>();
+      // Seerr validates the raw query string and rejects form-style "+" spaces.
+      const encoded = encodeURIComponent(query).replace(
+        /[!'()*]/g,
+        (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()
+      );
+      const { results } = await api.get(`search?query=${encoded}`).json<{ results: SearchResult[] }>();
       return results
         .flatMap((result): Title[] => {
           const { id, mediaType } = result;
